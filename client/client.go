@@ -79,7 +79,7 @@ func (c *Client) Get(url string, headers map[string]string) ([]byte, int, error)
 		// 保存请求响应日志
 		log.Debug(fmt.Sprintf("Request URL: %s [GET]\nRequest Headers: %v\nResponseCode: %d\nResponse: %s",
 			req.URL.String(),
-			req.Header,
+			sanitizeHeaders(req.Header),
 			resp.StatusCode,
 			string(result)))
 	}
@@ -115,7 +115,7 @@ func (c *Client) Post(url string, formData string, headers map[string]string) ([
 		// 保存请求响应日志
 		log.Debug(fmt.Sprintf("Request URL: %s [POST]\nRequest Headers: %v\nRequest Body: %s\nResponseCode: %d\nResponse: %s",
 			req.URL.String(),
-			req.Header,
+			sanitizeHeaders(req.Header),
 			formData,
 			resp.StatusCode,
 			string(result)))
@@ -169,4 +169,15 @@ func (c *Client) LoadCookies(cfg *config.Config) error {
 	c.client.Jar.SetCookies(parsedURL, cookies)
 
 	return nil
+}
+
+// sanitizeHeaders 复制请求头并抹掉会话凭据，避免 Cookie 进入调试日志
+func sanitizeHeaders(h http.Header) http.Header {
+	sanitized := h.Clone()
+	for _, key := range []string{"Cookie", "Authorization", "Csrf-Key", "Csrf-Value"} {
+		if sanitized.Get(key) != "" {
+			sanitized.Set(key, "***")
+		}
+	}
+	return sanitized
 }
