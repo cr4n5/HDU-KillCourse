@@ -67,6 +67,29 @@
             background-color: #aaa;
             cursor: not-allowed;
         }
+        .key-notice {
+            margin-bottom: 18px;
+            padding: 12px 14px;
+            border: 1px solid #f0c36d;
+            border-radius: 6px;
+            background: #fff8e6;
+            color: #5c4400;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .key-notice summary {
+            cursor: pointer;
+            font-weight: bold;
+            color: #7a5a00;
+        }
+        .key-notice p {
+            margin: 8px 0 0;
+        }
+        .key-notice code {
+            padding: 1px 4px;
+            border-radius: 3px;
+            background: #fff;
+        }
         .footer {
             text-align: center;
             margin-top: 20px;
@@ -79,6 +102,12 @@
     <h1>HDU-KillCourse 配置编辑</h1>
 
     <div class="container">
+        <details class="key-notice" open>
+            <summary>🔐 凭据加密与密钥提醒</summary>
+            <p>CAS/NewJW 密码、SMTP 授权码和 Cookies 会自动加密保存。密钥文件为程序目录下的 <code>.hdu-killcourse.key</code>（权限 0600），首次保存凭据时生成。</p>
+            <p><strong>请备份密钥文件</strong>，但不要提交到 Git 或发送给他人。删除或丢失密钥后，已保存的密码将无法解密，需要重新填写。</p>
+            <p>仍然支持手动编辑 <code>config.json</code>：直接填写明文密码即可，程序启动读取时会自动加密保存。</p>
+        </details>
         <form id="configForm">
             <div class="form-group" style="display: flex; align-items: center; justify-content: space-between;">
                 <h1 style="margin: 0;">CAS 登录 (数字杭电账号)</h1>
@@ -94,7 +123,7 @@
                 </div>
                 <div class="form-group">
                     <label for="casPassword">CAS 登录密码</label>
-                    <input type="text" id="casPassword" name="casPassword" value="xxxxxxxx">
+                    <input type="password" id="casPassword" name="casPassword" value="" placeholder="留空表示不修改已保存的密码" autocomplete="new-password">
                 </div>
             </div>
             <div class="form-group">
@@ -120,7 +149,7 @@
                 </div>
                 <div class="form-group">
                     <label for="newjwPassword">NewJW 登录密码</label>
-                    <input type="text" id="newjwPassword" name="newjwPassword" value="xxxxxxxx">
+                    <input type="password" id="newjwPassword" name="newjwPassword" value="" placeholder="留空表示不修改已保存的密码" autocomplete="new-password">
                 </div>
 
                 <hr style="border: 1px solid #ccc; margin: 20px 0;">
@@ -137,11 +166,11 @@
             <div class="form-group" id="cookiesGroup" style="display: block;">
                 <div class="form-group">
                     <label for="JSESSIONID">JSESSIONID</label>
-                    <input type="text" id="JSESSIONID" name="JSESSIONID" value="">
+                    <input type="password" id="JSESSIONID" name="JSESSIONID" value="" placeholder="留空表示不修改" autocomplete="off">
                 </div>
                 <div class="form-group">
                     <label for="route">Route</label>
-                    <input type="text" id="route" name="route" value="">
+                    <input type="password" id="route" name="route" value="" placeholder="留空表示不修改" autocomplete="off">
                 </div>
             </div>
 
@@ -229,7 +258,7 @@
                     </div>
                     <div class="form-group">
                         <label for="smtpPassword">SMTP 密码</label>
-                        <input type="text" id="smtpPassword" name="smtpPassword" value="xxxxxxxx">
+                        <input type="password" id="smtpPassword" name="smtpPassword" value="" placeholder="留空表示不修改已保存的授权码" autocomplete="new-password">
                     </div>
                     <div class="form-group">
                         <label for="smtpTo">发送目标邮箱</label>
@@ -258,6 +287,19 @@
     </div>
 
     <script>
+        // 将配置中的课程名安全地插入 HTML，避免存储型 XSS。
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, function (char) {
+                return {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                }[char];
+            });
+        }
+
         // 课程设置  添加行课程
         function addCourseRow() {
             const courseContainer = document.getElementById('courseContainer');
@@ -415,7 +457,8 @@
             fetch('/saveConfig', {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'HDU-KillCourse'
                 },
                 body: JSON.stringify(config)
             })
@@ -482,7 +525,7 @@
                     newRow.className = 'course-row';
                     newRow.style = 'display: flex; align-items: center; margin-bottom: 10px;';
                     newRow.innerHTML = `
-                        <input type="text" class="course-input" value="${courseId}" style="flex: 1; margin-right: 10px;">
+                        <input type="text" class="course-input" value="${escapeHtml(courseId)}" style="flex: 1; margin-right: 10px;">
                         <label style="margin-right: 10px;">
                             <input type="checkbox" class="course-checkbox" ${enabled === "1" ? 'checked' : ''}>
                             打勾为选课,反之退课
