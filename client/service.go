@@ -146,7 +146,7 @@ func (c *Client) CasLoginPost(req *CasLoginReq) (string, error) {
 
 // CasLoginNewjw cas登录newjw
 func (c *Client) CasLoginNewjw() (string, error) {
-	new_jw := "https://newjw.hdu.edu.cn/sso/driot4login"
+	new_jw := "https://sso.hdu.edu.cn/login?service=http://newjw.hdu.edu.cn/sso/driot4login"
 	// 通过cas登录newjw
 	result, _, err := c.Get(new_jw, nil)
 	if err != nil {
@@ -186,29 +186,34 @@ func (c *Client) NewjwLoginPost(req *LoginReq) (string, error) {
 }
 
 // GetCourse 获取课程
-func (c *Client) GetCourse(req *GetCourseReq) (*GetCourseResp, error) {
+func (c *Client) GetCourse(req *GetCourseReq) (*GetCourseResp, *GetCourseToExcelResp, error) {
 	course_url := "https://newjw.hdu.edu.cn/jwglxt/rwlscx/rwlscx_cxRwlsIndex.html?doType=query&gnmkdm=N1548"
 	// 获取课程
 	formData := req.ToFormData()
 	result, _, err := c.Post(course_url, formData.Encode(), nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if strings.Contains(string(result), "统一身份认证") {
-		return nil, errors.New("可能登录过期")
+		return nil, nil, errors.New("可能登录过期")
 	}
 	// 检验是否可以获取课程
 	if strings.Contains(string(result), "无功能权限") {
-		return nil, errors.New("任务落实查询并未开放")
+		return nil, nil, errors.New("任务落实查询并未开放")
 	}
 	// 解析课程
 	var courseResp GetCourseResp
 	err = json.Unmarshal(result, &courseResp)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	var courseToExcelResp GetCourseToExcelResp
+	err = json.Unmarshal(result, &courseToExcelResp)
+	if err != nil {
+		return nil, nil, err
 	}
 
-	return &courseResp, nil
+	return &courseResp, &courseToExcelResp, nil
 }
 
 // GetClientBodyConfig 获取选课配置
@@ -284,6 +289,16 @@ func (c *Client) GetClientBodyConfig() error {
 		} else {
 			return errors.New("xqh_id获取失败")
 		}
+		// if node := htmlquery.FindOne(doc, `//input[@name="njdm_id_xs"]/@value`); node != nil {
+		// 	c.NjdmIDXs = htmlquery.InnerText(node)
+		// } else {
+		// 	return errors.New("njdm_id_xs获取失败")
+		// }
+		// if node := htmlquery.FindOne(doc, `//input[@name="zyh_id_xs"]/@value`); node != nil {
+		// 	c.ZyhIDXs = htmlquery.InnerText(node)
+		// } else {
+		// 	return errors.New("zyh_id_xs获取失败")
+		// }
 
 		// 获取选课控制ID
 		if node := htmlquery.Find(doc, `//a[@role="tab"]/@onclick`); node != nil {
@@ -310,6 +325,9 @@ func (c *Client) GetClientBodyConfig() error {
 	// 检验是否可以获取选课配置
 	if strings.Contains(string(result), "对不起，当前不属于选课阶段") {
 		return errors.New("当前不属于选课阶段")
+	}
+	if strings.Contains(string(result), "您不在可选课名单中，不可选课") {
+		return errors.New("您不在可选课名单中，不可选课")
 	}
 	// 解析选课配置
 	doc, err := htmlquery.Parse(strings.NewReader(string(result)))
@@ -422,4 +440,48 @@ func (c *Client) GetReleases() (*GetReleasesResp, error) {
 	}
 
 	return &releasesResp, nil
+}
+
+func (c *Client) GetStuInfo() error {
+	// 课表
+	url := "https://newjw.hdu.edu.cn/jwglxt/kbcx/xskbcx_cxXsgrkb.html?gnmkdm=N2151&xnm=2022&xqm=3"
+	result, _, err := c.Get(url, nil)
+	if err != nil {
+		return err
+	}
+	if strings.Contains(string(result), "统一身份认证") {
+		return errors.New("可能登录过期")
+	}
+	// 解析info
+	var stuInfoResp GetStuInfoResp
+	err = json.Unmarshal(result, &stuInfoResp)
+	if err != nil {
+		return err
+	}
+	if stuInfoResp.Xsxx.NJDMID == "" || stuInfoResp.Xsxx.ZYHID == "" {
+		return errors.New("获取学生信息失败")
+	}
+	c.NjdmIDXs = stuInfoResp.Xsxx.NJDMID
+	c.ZyhIDXs = stuInfoResp.Xsxx.ZYHID
+	return nil
+}
+
+func (c *Client) GetZyhIdByBh(id string) (string, error) {
+	url := fmt.Sprintf("https://newjw.hdu.edu.cn/jwglxt/xtgl/comm_cxBjdmList.html?&bh=%s", id)
+	result, _, err := c.Get(url, nil)
+	if err != nil {
+		return "", err
+	}
+	if strings.Contains(string(result), "统一身份认证") {
+		return "", errors.New("可能登录过期")
+	}
+	var resp GetZyhIdByBhResp
+	err = json.Unmarshal(result, &resp)
+	if err != nil {
+		return "", err
+	}
+	if len(resp) == 0 {
+		return "", errors.New("未查询到该班级的专业号")
+	}
+	return resp[0].ZyhID, nil
 }

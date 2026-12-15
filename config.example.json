@@ -10,6 +10,7 @@
         "password": "xxxxxxxx",
         "level": "1"
     },
+    "user_agent": "",
     "cookies": {
         "JSESSIONID": "",
         "route": "",

@@ -31,16 +31,24 @@ type ClientBodyConfig struct {
 type Client struct {
 	client           *http.Client
 	ClientBodyConfig *ClientBodyConfig
+	UserAgent        string
+	NjdmIDXs         string
+	ZyhIDXs          string
 }
 
 // NewClient 创建一个新的客户端
 func NewClient(cfg *config.Config) *Client {
 	// 创建一个cookie jar
 	jar, _ := cookiejar.New(nil)
+	userAgent := vars.DefaultUserAgent()
+	if cfg != nil && cfg.UserAgent != "" {
+		userAgent = cfg.UserAgent
+	}
 	return &Client{
 		client: &http.Client{
 			Jar: jar,
 		},
+		UserAgent: userAgent,
 	}
 }
 
@@ -51,6 +59,7 @@ func (c *Client) Get(url string, headers map[string]string) ([]byte, int, error)
 	}
 
 	// 添加请求头
+	req.Header.Set("User-Agent", c.UserAgent)
 	for key, value := range headers {
 		req.Header.Set(key, value)
 	}
@@ -83,9 +92,10 @@ func (c *Client) Post(url string, formData string, headers map[string]string) ([
 	if err != nil {
 		return nil, 0, err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	// 添加请求头
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("User-Agent", c.UserAgent)
 	for key, value := range headers {
 		req.Header.Set(key, value)
 	}

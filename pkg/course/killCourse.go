@@ -1,10 +1,11 @@
-package main
+package course
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/cr4n5/HDU-KillCourse/client"
@@ -21,23 +22,25 @@ func GetDoJxbId(c *client.Client, KchId string, JxbId string, Kklxdm string, Njd
 
 	// 设置请求参数
 	req := &client.GetDoJxbIdReq{
-		BklxID: "0",
-		NjdmID: NjdmId,
-		Xkxnm:  XueNian,
-		Xkxqm:  Xqm,
-		Kklxdm: Kklxdm,
-		KchID:  KchId,
-		XkkzID: c.ClientBodyConfig.XkkzId[Kklxdm],
-		Xsbj:   c.ClientBodyConfig.Xsbj,
-		Ccdm:   c.ClientBodyConfig.Ccdm,
-		Xz:     c.ClientBodyConfig.Xz,
-		Mzm:    c.ClientBodyConfig.Mzm,
-		Xslbdm: c.ClientBodyConfig.Xslbdm,
-		Xbm:    c.ClientBodyConfig.Xbm,
-		BhID:   c.ClientBodyConfig.BhId,
-		ZyfxID: c.ClientBodyConfig.ZyfxId,
-		JgID:   c.ClientBodyConfig.JgId,
-		XqhID:  c.ClientBodyConfig.XqhId,
+		BklxID:   "0",
+		NjdmID:   NjdmId,
+		Xkxnm:    XueNian,
+		Xkxqm:    Xqm,
+		Kklxdm:   Kklxdm,
+		KchID:    KchId,
+		XkkzID:   c.ClientBodyConfig.XkkzId[Kklxdm],
+		Xsbj:     c.ClientBodyConfig.Xsbj,
+		Ccdm:     c.ClientBodyConfig.Ccdm,
+		Xz:       c.ClientBodyConfig.Xz,
+		Mzm:      c.ClientBodyConfig.Mzm,
+		Xslbdm:   c.ClientBodyConfig.Xslbdm,
+		Xbm:      c.ClientBodyConfig.Xbm,
+		BhID:     c.ClientBodyConfig.BhId,
+		ZyfxID:   c.ClientBodyConfig.ZyfxId,
+		JgID:     c.ClientBodyConfig.JgId,
+		XqhID:    c.ClientBodyConfig.XqhId,
+		NjdmIDXs: c.NjdmIDXs,
+		ZyhIDXs:  c.ZyhIDXs,
 	}
 
 	// 发送请求
@@ -64,20 +67,27 @@ func SelectCourse(c *client.Client, JxbIds string, KchId string, Kklxdm string, 
 		JxbIDs: JxbIds,
 		KchID:  KchId,
 		Qz:     "0",
+		XkkzID: c.ClientBodyConfig.XkkzId[Kklxdm],
 	}
 
 	// 若为主修课程
 	if Kklxdm == "01" {
 		if cfg.CrossGradeEnabled == "1" {
-			// req.NjdmID = "20" + Jxbzc[0:2]
-			// req.ZyhID = Jxbzc[2:6]
-			req.NjdmID = "20" + Jxbzc[len(Jxbzc)-8:len(Jxbzc)-6]
-			req.ZyhID = Jxbzc[len(Jxbzc)-6 : len(Jxbzc)-2]
+			req.NjdmID = "20" + Jxbzc[0:2]
+			bh := strings.Split(Jxbzc, ";")[0]
+			ZyhID, err := c.GetZyhIdByBh(bh)
+			if err != nil {
+				return err
+			}
+			req.ZyhID = ZyhID
 		} else {
-			req.NjdmID = "20" + c.ClientBodyConfig.BhId[0:2]
-			req.ZyhID = c.ClientBodyConfig.BhId[2:6]
+			req.NjdmID = c.NjdmIDXs
+			req.ZyhID = c.ZyhIDXs
 		}
 	}
+
+	req.NjdmIDXs = c.NjdmIDXs
+	req.ZyhIDXs = c.ZyhIDXs
 
 	// 发送请求
 	result, err := c.SelectCourse(req)
@@ -123,6 +133,9 @@ func CancelCourse(c *client.Client, JxbIds string, KchId string, XueNian string,
 
 // HandleCourse 处理课程
 func HandleCourse(c *client.Client, cfg *config.Config, course *client.GetCourseResp, CourseName string, SelectFlag interface{}) error {
+	if course == nil || len(course.Items) == 0 {
+		return errors.New("教学班名称: " + CourseName + " 不存在")
+	}
 	for _, v := range course.Items {
 		if v.Jxbmc == CourseName {
 			// 更改Kklxdm
@@ -179,18 +192,27 @@ func HandleCourse(c *client.Client, cfg *config.Config, course *client.GetCourse
 			return nil
 		}
 	}
-	return errors.New(CourseName + "课程不存在")
+
+	log.Error("教学班名称: ", CourseName, " 于本地课程列表不存在  将在线获取课程信息...")
+	// 在线获取课程
+	onlineCourse, _, err := GetCourseOnline(c, cfg, CourseName)
+	if err != nil {
+		return err
+	}
+
+	return HandleCourse(c, cfg, onlineCourse, CourseName, SelectFlag)
 }
 
 // KillCourse 选退课
-func KillCourse(ctx context.Context, c *client.Client, cfg *config.Config, course *client.GetCourseResp) {
+func KillCourse(ctx context.Context, channel chan string, c *client.Client, cfg *config.Config, course *client.GetCourseResp) {
 	// 计算需要等待的时间
 	// 时区
-	loc, err := time.LoadLocation("Asia/Shanghai")
-	if err != nil {
-		log.Error("初始化时间地区失败，正在使用手动定义的时区信息 :", err)
-		loc = time.FixedZone("CST", 8*3600)
-	}
+	// loc, err := time.LoadLocation("Asia/Shanghai")
+	// if err != nil {
+	// 	log.Error("初始化时间地区失败，正在使用手动定义的时区信息 :", err)
+	// 	loc = time.FixedZone("CST", 8*3600)
+	// }
+	loc := time.FixedZone("CST", 8*3600)
 	t, err := time.ParseInLocation("2006-01-02 15:04:05", cfg.StartTime, loc)
 	if err != nil {
 		log.Error("时间格式错误: ", err)
@@ -204,7 +226,6 @@ func KillCourse(ctx context.Context, c *client.Client, cfg *config.Config, cours
 		return
 	case <-time.After(time.Duration(waitTime) * time.Second):
 		log.Info("时间已到，开始处理课程...")
-		//go func() {
 		for {
 			select {
 			case <-ctx.Done():
@@ -248,7 +269,6 @@ func KillCourse(ctx context.Context, c *client.Client, cfg *config.Config, cours
 				return
 			}
 		}
-		//}()
 	}
 }
 

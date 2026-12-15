@@ -56,6 +56,17 @@
         button:hover {
             background-color: #0056b3;
         }
+        .course-sort-button {
+            width: auto;
+            min-width: 34px;
+            padding: 5px 9px;
+            margin-right: 5px;
+            font-size: 16px;
+        }
+        .course-sort-button:disabled {
+            background-color: #aaa;
+            cursor: not-allowed;
+        }
         .footer {
             text-align: center;
             margin-top: 20px;
@@ -70,7 +81,7 @@
     <div class="container">
         <form id="configForm">
             <div class="form-group" style="display: flex; align-items: center; justify-content: space-between;">
-                <h1 style="margin: 0;">CAS 登录</h1>
+                <h1 style="margin: 0;">CAS 登录 (数字杭电账号)</h1>
                 <label for="casPriority" style="margin: 0;">
                     <input type="checkbox" id="casPriority" name="priority" onclick="togglePriority('casPriority')" checked>
                     CAS 登录优先
@@ -97,7 +108,7 @@
 
             <div class="form-group" id="newJwGroup" style="display: block;">
                 <div class="form-group" style="display: flex; align-items: center; justify-content: space-between;">
-                    <h1 style="margin: 0;">NewJW 登录</h1>
+                    <h1 style="margin: 0;">NewJW 登录 (新正方教务系统账号)</h1>
                     <label for="newjwPriority" style="margin: 0;">
                         <input type="checkbox" id="newjwPriority" name="priority" onclick="togglePriority('newjwPriority')">
                         NewJW 登录优先
@@ -137,8 +148,17 @@
             <hr style="border: 1px solid #ccc; margin: 20px 0;">
 
             <div class="form-group">
+                <h1 style="text-align: left;">User-Agent 设置</h1>
+                <h3>(! 注意: 影响请求头中的浏览器标识，为空即随机生成)</h3>
+                <label for="userAgent">User-Agent</label>
+                <input type="text" id="userAgent" name="userAgent" value="">
+            </div>
+
+            <hr style="border: 1px solid #ccc; margin: 20px 0;">
+
+            <div class="form-group">
                 <h1 style="text-align: left;">学年学期设置</h1>
-                <h3>(! 注意: 为所选课程所在的学年学期，如2024-2025-1)</h3>
+                <h3>(! 注意: 为所选课程所在的学年学期，如2024-2025-1即填写2024与1)</h3>
                 <label for="xueNian">学年</label>
                 <input type="text" id="xueNian" name="xueNian" value="2024">
             </div>
@@ -165,6 +185,8 @@
                             <input type="checkbox" class="course-checkbox" checked>
                             打勾为选课,反之退课
                         </label>
+                        <button type="button" class="course-sort-button move-up" onclick="moveCourseRow(this, -1)" title="上移" aria-label="上移课程">↑</button>
+                        <button type="button" class="course-sort-button move-down" onclick="moveCourseRow(this, 1)" title="下移" aria-label="下移课程">↓</button>
                         <button type="button" onclick="deleteCourseRow(this)" style="padding: 5px 10px; font-size: 14px; width: auto;">删除</button>
                     </div>
                 </div>
@@ -174,12 +196,12 @@
 
             <div class="form-group" style="display: flex; align-items: center; justify-content: space-between;">
                 <h1 style="margin: 0;">蹲课设置</h1>
-                <h3>(! 注意：开启后将蹲课程列表中打勾的课程，不再进行抢课)</h3>
                 <label for="waitCoursePriority" style="margin: 0;">
                     <input type="checkbox" id="waitCoursePriority" name="priority" onclick="toggleIntervalVisibility()">
                     启用蹲课
                 </label>
             </div>
+            <h3>(! 注意：开启后不再进行定时退选课,将蹲选课程列表中打勾的课程,若有余量立即选课)</h3>
             <div class="form-group" id="intervalGroup" style="display: none;">
                 <label for="interval">查询课程间隔时间，单位秒</label>
                 <input type="text" id="interval" name="interval" value="60">
@@ -221,7 +243,7 @@
             <div class="form-group" id="startTimeGroup" style="display: block;">
                 <div class="form-group">
                     <h1 style="text-align: left;">开始时间设置</h1>
-                    <label for="startTime">抢课开始时间 (格式: YYYY-MM-DD HH:mm:ss)</label>
+                    <label for="startTime">选课开始时间 (格式: YYYY-MM-DD HH:mm:ss)</label>
                     <input type="text" id="startTime" name="startTime" value="2024-07-25 12:00:00">
                 </div>
 
@@ -232,7 +254,7 @@
         </form>
     </div>
     <div class="footer">
-        © 2025 HDU-KillCourse 配置编辑
+        © 2026 crane
     </div>
 
     <script>
@@ -243,20 +265,47 @@
             newRow.className = 'course-row';
             newRow.style = 'display: flex; align-items: center; margin-bottom: 10px;';
             newRow.innerHTML = `
-                <input type="text" class="course-input" placeholder="输入课程编号" style="flex: 1; margin-right: 10px;">
+                <input type="text" class="course-input" placeholder="输入课程教学班名称，例如(2024-2025-1)-C2092011-01" style="flex: 1; margin-right: 10px;">
                 <label  style="margin-right: 10px;">
                     <input type="checkbox" class="course-checkbox" checked>
                     打勾为选课,反之退课
                 </label>
+                <button type="button" class="course-sort-button move-up" onclick="moveCourseRow(this, -1)" title="上移" aria-label="上移课程">↑</button>
+                <button type="button" class="course-sort-button move-down" onclick="moveCourseRow(this, 1)" title="下移" aria-label="下移课程">↓</button>
                 <button type="button" onclick="deleteCourseRow(this)" style="padding: 5px 10px; font-size: 14px; width: auto;">删除</button>
             `;
             courseContainer.appendChild(newRow);
+            updateCourseSortButtons();
         }
 
         // 删除课程行
         function deleteCourseRow(button) {
             const row = button.parentElement; // 获取当前行
             row.remove(); // 删除当前行
+            updateCourseSortButtons();
+        }
+
+        // 上移或下移课程行
+        function moveCourseRow(button, direction) {
+            const row = button.closest('.course-row');
+            const sibling = direction < 0 ? row.previousElementSibling : row.nextElementSibling;
+            if (!sibling) return;
+
+            if (direction < 0) {
+                row.parentElement.insertBefore(row, sibling);
+            } else {
+                row.parentElement.insertBefore(sibling, row);
+            }
+            updateCourseSortButtons();
+        }
+
+        // 首行不能上移，末行不能下移
+        function updateCourseSortButtons() {
+            const rows = document.querySelectorAll('#courseContainer .course-row');
+            rows.forEach((row, index) => {
+                row.querySelector('.move-up').disabled = index === 0;
+                row.querySelector('.move-down').disabled = index === rows.length - 1;
+            });
         }
 
         // cas 和 NewJW 登录优先级切换
@@ -343,6 +392,7 @@
                     route: document.getElementById('route').value,
                     enabled: document.getElementById('cookiesEnabled').checked ? "1" : "0"
                 },
+                user_agent: document.getElementById('userAgent').value,
                 time: {
                     XueNian: document.getElementById('xueNian').value,
                     XueQi: document.getElementById('xueQi').value
@@ -417,6 +467,9 @@
                 document.getElementById('route').value = config.cookies.route || '';
                 document.getElementById('cookiesEnabled').checked = config.cookies.enabled === "1";
 
+                // 填充 User-Agent
+                document.getElementById('userAgent').value = config.user_agent || '';
+
                 // 填充学年学期数据
                 document.getElementById('xueNian').value = config.time.XueNian || '';
                 document.getElementById('xueQi').value = config.time.XueQi || '';
@@ -434,10 +487,13 @@
                             <input type="checkbox" class="course-checkbox" ${enabled === "1" ? 'checked' : ''}>
                             打勾为选课,反之退课
                         </label>
+                        <button type="button" class="course-sort-button move-up" onclick="moveCourseRow(this, -1)" title="上移" aria-label="上移课程">↑</button>
+                        <button type="button" class="course-sort-button move-down" onclick="moveCourseRow(this, 1)" title="下移" aria-label="下移课程">↓</button>
                         <button type="button" onclick="deleteCourseRow(this)" style="padding: 5px 10px; font-size: 14px; width: auto;">删除</button>
                     `;
                     courseContainer.appendChild(newRow);
                 });
+                updateCourseSortButtons();
 
                 // 填充蹲课设置数据
                 document.getElementById('waitCoursePriority').checked = config.wait_course.enabled === "1";

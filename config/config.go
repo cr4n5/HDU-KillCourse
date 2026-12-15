@@ -13,6 +13,7 @@ import (
 type Config struct {
 	CasLogin                `json:"cas_login"`
 	NewjwLogin              `json:"newjw_login"`
+	UserAgent               string `json:"user_agent"`
 	Cookies                 `json:"cookies"`
 	Time                    `json:"time"`
 	Course                  *orderedmap.OrderedMap `json:"course"`
@@ -103,6 +104,7 @@ var DefaultConfig = `{
         "password": "xxxxxxxx",
         "level": "1"
     },
+	"user_agent": "",
     "cookies": {
         "JSESSIONID": "",
         "route": "",
