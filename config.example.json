@@ -1,13 +1,13 @@
 {
     "cas_login": {
         "username": "2201xxxx",
-        "password": "xxxxxxxx",
+        "password": "",
         "dingDingQrLoginEnabled": "0",
         "level": "0"
     },
     "newjw_login": {
         "username": "2201xxxx",
-        "password": "xxxxxxxx",
+        "password": "",
         "level": "1"
     },
     "user_agent": "",
@@ -35,7 +35,7 @@
     "smtp_email": {
         "host": "smtp.qq.com",
         "username": "...@qq.com",
-        "password": "xxxxxxxx",
+        "password": "",
         "to": "...@qq.com",
         "enabled": "0"
     },
